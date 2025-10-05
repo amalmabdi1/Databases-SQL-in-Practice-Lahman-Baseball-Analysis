@@ -1,6 +1,6 @@
 ---
-title: DATA-413/613 Homework 05 API Data
-author: Your Name
+title: DATA-413 Homework 05 API Data
+author: Amal Abdi
 date: today
 number-sections: true
 embed-resources: true
@@ -19,27 +19,12 @@ knitr::opts_chunk$set(
 )
 ```
 
-# Instructions {.unnumbered}
-
-1. To accept this assignment, click here.
-2. Clone the assignment repo to your homework directory as a new repo.
-3. Rename the starter file under the analysis directory and replace ”starter” with your name and use this file for your solutions.
-4. Edit the "author" field in the YAML header to use your full name.
-5. Review the provided assignment HTML file for detailed instructions, the rubric, and any images to be replicated.
-6. Stage and commit your quarto (.qmd) file each time you answer a part of a question, e.g. 1.1.
-7. Render to HTML (no PDF or docx) and push to GitHub after each main question, e.g., 1.0 or 2.0.
-8. Be sure to re-render to HTML prior to staging, committing, and pushing your final submission.
-9. Check your output to ensure all images are present and there is no excessive data being shown.
-10. Once satisfied the assignment is complete, stage, commit, and push to GitHub.
-
-
 # Using the Smithsonian API
 
 The Smithsonian has an [Open Access API](https://www.si.edu/openaccess/devtools) for searching its catalog with [API documentation](https://edan.si.edu/openaccess/apidocs/).
 
-- The API returns deeply-nested lists given the complex structure of the data.
-- If of interest, more detailed information can be found at [Smithsonian Institution Enterprise Data Access Network + Open Access Initiative Content Repository](https://edan.si.edu/openaccess/docs/).
-
+-   The API returns deeply-nested lists given the complex structure of the data.
+-   If of interest, more detailed information can be found at [Smithsonian Institution Enterprise Data Access Network + Open Access Initiative Content Repository](https://edan.si.edu/openaccess/docs/).
 
 **Use the {tidyverse}, {keyring}, {httr2}, and {jsonlite} packages for this question.**
 
@@ -50,86 +35,152 @@ library(tidyverse)
 library(keyring)
 library(httr2)
 library(jsonlite)
+
 ```
 
-1. API Key
+1.  API Key
 
 The API requires an API key available from [data.gov](https://api.data.gov/signup/).
 
--  Obtain an API key and use a {keyring} function in the console to save it in your credential manager with the name "API_KEY_DATA-GOV".
-
-2. General Search Query
-
-a.   Create a request object `search_req` for the general "search" query endpoint with URL "https://api.si.edu/openaccess/api/v1.0/search".
+-   Obtain an API key and use a {keyring} function in the console to save it in your credential manager with the name "API_KEY_DATA-GOV".
 
 ```{r}
 
+#key_set("API_KEY_DATA-GOV")
+
+api_key <- key_get("API_KEY_DATA-GOV")
+
 ```
 
-b. Review the [API documentation for "search"](https://edan.si.edu/openaccess/apidocs/#api-search-search) and use the `search_req` object to create a query for the phrase "artificial intelligence".
+2.  General Search Query
+
+<!-- -->
+
+a.  Create a request object `search_req` for the general "search" query endpoint with URL "https://api.si.edu/openaccess/api/v1.0/search".
+
+```{r}
+search_req <- request("https://api.si.edu/openaccess/api/v1.0/search") 
+```
+
+b.  Review the [API documentation for "search"](https://edan.si.edu/openaccess/apidocs/#api-search-search) and use the `search_req` object to create a query for the phrase "artificial intelligence".
     -   You will need to add your API key to the query.
     -   Perform the query and save to an object with the name `search_resp`.
 
 ```{r}
-
+search_req <- search_req |>
+  req_url_query(
+    q = "artificial intelligence",
+    api_key = api_key
+  )
+  
+search_resp <- search_req |>
+  req_perform()
 ```
 
-c. Check the status of the query response. It should be 200.
+c.  Check the status of the query response. It should be 200.
 
 ```{r}
 
+resp_status(search_resp)
 ```
 
-3. Convert to a Tibble with Columns of Interest
+3.  Convert to a Tibble with Columns of Interest
 
-a. Convert the body of the `search_resp` object from RAW format to JSON and examine the elements of the response.
-- The content of interest is in the `response$rows` elements.
-- Save the JSON output from `response$rows` to a variable called `resp_list`. It should have 10 elements.
-- Convert `resp_list` to a tibble called `resp_df`. 
-- It should have 10 rows with one column.
+<!-- -->
+
+a.  Convert the body of the `search_resp` object from RAW format to JSON and examine the elements of the response.
+
+-   The content of interest is in the `response$rows` elements.
+-   Save the JSON output from `response$rows` to a variable called `resp_list`. It should have 10 elements.
+-   Convert `resp_list` to a tibble called `resp_df`.
+-   It should have 10 rows with one column.
 
 ```{r}
 
+search_data <- search_resp |>
+  resp_body_json() 
+
+
+resp_list <- search_data$response$rows
+
+resp_df <- tibble(results = (resp_list))
+resp_df
 ```
 
-b. Use `hoist` to extract the `id` and `title` and `content` from the `resp_df$resp_list` column into columns with those names and save to a tibble called `ids_df`. Use `glimpse()` to show the results. Should have 4 columns.
+b.  Use `hoist` to extract the `id` and `title` and `content` from the `resp_df$resp_list` column into columns with those names and save to a tibble called `ids_df`. Use `glimpse()` to show the results. Should have 4 columns.
+
+```{r}
+ids_df <- resp_df |>
+  hoist(
+    results,
+    id = "id",
+    title = "title",
+    content = "content"
+  )
+
+glimpse(ids_df)
+```
+
+c.  Use `hoist()` to extract the element with the URL that is nested inside the `content$descriptiveNonRepeating` element and save the `ids_df`. Use `glimpse()` to show the results. Should have 5 columns.
 
 ```{r}
 
+ids_df<- ids_df |>
+  hoist(
+    content,
+    url =  list("descriptiveNonRepeating", "record_link")
+  )
+
+glimpse(ids_df)
 ```
 
-c. Use `hoist()` to extract the element with the URL that is nested inside the `content$descriptiveNonRepeating` element and save the `ids_df`. Use `glimpse()` to show the results. Should have 5 columns.
+d.  Use `hoist()` to extract the `object_type` element that is nested inside the `content$indexStructured` element and save the `ids_df`. Use `glimpse()` to show the results. Should have 6 columns.
 
 ```{r}
 
-```
+ids_df <- ids_df |>
+  hoist(
+    content,
+    object_type = c("freetext", "objectType")
+  ) 
 
-d. Use `hoist()` to extract the `object_type` element that is nested inside the `content$indexStructured` element and save the `ids_df`. Use `glimpse()` to show the results. Should have 6 columns.
-
-```{r}
-
+glimpse(ids_df)
 ```
 
 e.  It is a list column. Why?
 
+It's a list column because object_type is a list of 4 values.
 
-f. Unnest the `object_type` column so the tibble has nine variables and 10 rows and save as `ids_dfw`. Use `glimpse()` to show the results.
-
-```{r}
-
-```
-
-4. Smithsonian Object Types
-
-a. Starting with the `ids_dfw` data frame, use three more lines of code to show a tibble with a single column with the distinct object types from across all object columns with no `NAs`.
-- Hint: consider using a `tidyr::tidyr_tidy_select()` helper function to select just those columns and then pivot.
+f\. Unnest the `object_type` column so the tibble has nine variables and 10 rows and save as `ids_dfw`. Use `glimpse()` to show the results.
 
 ```{r}
 
+ids_dfw <- ids_df |>
+  unnest_wider(object_type, names_sep = "-")
+
+glimpse(ids_dfw)
 ```
 
+4.  Smithsonian Object Types
 
-5. Create a Smithsonian Search Function
+<!-- -->
+
+a.  Starting with the `ids_dfw` data frame, use three more lines of code to show a tibble with a single column with the distinct object types from across all object columns with no `NAs`.
+
+-   Hint: consider using a `tidyr::tidyr_tidy_select()` helper function to select just those columns and then pivot.
+
+```{r}
+
+ids_dfw |>
+  select(contains("object_type"))|>
+  pivot_longer(everything(), values_to = "object_type") |>
+  distinct(object_type) |>
+  drop_na()
+  
+glimpse(ids_dfw)
+```
+
+5.  Create a Smithsonian Search Function
 
 a.- c. Consider if you combined the code from the above into one code chunk to create a function called `smith_search` with three arguments: `req`, `q`, and `rows` where the output is a tibble similar to what you created above with `ids_df`.
 
@@ -141,88 +192,125 @@ a.- c. Consider if you combined the code from the above into one code chunk to c
 
 The following lines can be used in creating the function, **but they are in the wrong order and five lines are missing.** You will need to rearrange and create the missing lines.
 
-- Note: The code lines use the natural pipe `|>` which has different rules than the magrittr pipe `%>%`.
+-   Note: The code lines use the natural pipe `|>` which has different rules than the magrittr pipe `%>%`.
     -   The magrittr pipe allows the use of the pronoun `.` and the natural pipe allows the use of the pronoun `_`.
+
     -   However, the natural pipe requires its pronoun be used with a named argument.
+
     -   It also requires the left side of the pipe be a completed object before using the `$` operator so it may require enclosing the left side (several steps) within parentheses.
+
     -   That is why you see "perhaps unusual" left or right parentheses in some of the lines below.
 
-```{block}
-#| eval: false
-    hoist(content, link = c("descriptiveNonRepeating", "record_link")) |>
-    req_url_query(q = q) |>
-      .col = data,
-    resp_body_json(resp = _))$response$rows |>
-    (req |>
-       title = "title",
+```{r}
+
+smith_search <- function(req, q, rows = 10) {
+  (req |>
+     req_url_query(api_key = keyring::key_get("API_KEY_DATA-GOV"), q = q, rows = rows) |>
+     req_perform() |>
+     resp_body_json())$response$rows |>
     tibble(data = _) |>
     hoist(
+      data,
       id = "id",
-    ) |>
-    req_url_query(api_key = keyring::key_get("API_KEY_DATA-GOV")) |>
-    unnest_wider(object_type, names_sep = "-")
+      title = "title",
       content = "content"
+    ) |>
+    hoist(
+      content,
+      url = c("descriptiveNonRepeating", "record_link"),
+      object_type = c("freetext", "objectType")
+    ) |>
+      unnest_wider(object_type, names_sep = "-") |>
+      select(-data)
+}
 ```
 
-
-d. Run your function with the arguments `search_req` and search phrase "artificial intelligence" and assign the output to `ids_test`. Use `glimpse()` on the result.
+d.  Run your function with the arguments `search_req` and search phrase "artificial intelligence" and assign the output to `ids_test`. Use `glimpse()` on the result.
 
 -   Use `identical()` to confirm `ids_test` is identical to `ids_dfw` for all rows of all columns except the last, without using the column number so it will work if the number of columns changes for different query phrases.
 
 ```{r}
+ids_test <- smith_search(search_req, q = "artificial intelligence")
+
+
+identical(
+  ids_test %>% select(where(~ !is.list(.))) %>% select(-last_col()),
+  ids_dfw   %>% select(where(~ !is.list(.))) %>% select(-last_col())
+)
 
 ```
 
-e. Run your function with the arguments `search_req`, the search phrase "artificial intelligence", and `rows = 20` and assign the output to `ids_more`. Use `glimpse()` to show the results.
+e.  Run your function with the arguments `search_req`, the search phrase "artificial intelligence", and `rows = 20` and assign the output to `ids_more`. Use `glimpse()` to show the results.
 
 ```{r}
 
+ids_more <- smith_search(
+  search_req, q = "artificial intelligence", rows = 20)
+
+glimpse(ids_more)
 ```
 
-f. Select the object type columns from `ids_more`. Use code to generate a tibble with a single column with only the distinct types of Smithsonian objects in all of the object type columns.
-- Use an argument to ensure there are no `NA`s in the resulting column.
-- Convert the object types to Title capitalization and sort in alphabetical order.
-- Show the resulting tibble.
-- It could have about 15-20 rows (depending upon the date of the query).
+f.  Select the object type columns from `ids_more`. Use code to generate a tibble with a single column with only the distinct types of Smithsonian objects in all of the object type columns.
+
+-   Use an argument to ensure there are no `NA`s in the resulting column.
+-   Convert the object types to Title capitalization and sort in alphabetical order.
+-   Show the resulting tibble.
+-   It could have about 15-20 rows (depending upon the date of the query).
 
 ```{r}
 
+object_tibble <- ids_more |> 
+    select(starts_with("object_type")) |>
+    pivot_longer(
+      cols = everything(),
+      values_to = "object_type_list"
+    ) |>
+      drop_na(object_type_list) |>
+      mutate(object_type = map_chr(object_type_list, ~ .x[[2]])) |>
+      distinct(object_type) |>
+      mutate(object_type = str_to_title(object_type)) |>
+      arrange(object_type) |>
+      select(object_type)
+
+glimpse(object_tibble)
 ```
 
-6. Challenges with the Smithsonian API
+6.  Challenges with the Smithsonian API
 
 a.. Run the following block of code (but change the function name to match yours). What do you observe?
 
-- `words` is the output of using your function to query titles with `q = "titles: data science"`, with 30 rows and extracting just the titles.
-- `words_single` is the output of using your function to query the titles with `q = "titles: 'data science'"` with 30 rows and extracting just the titles.
-- `words_double` is the output of using your function to query the titles with `q = 'titles: "data science"'` with 30 rows and extracting just the titles.
+I'm honestly really confused on whats happening as I understand it "words" is is searching for titles that contain the words data and science anywhere in the title. That doesn't appear to be the case as the outputs aren't that, and subsequentially other columns like words_single and words_double don't match either.
+
+-   `words` is the output of using your function to query titles with `q = "titles: data science"`, with 30 rows and extracting just the titles.
+-   `words_single` is the output of using your function to query the titles with `q = "titles: 'data science'"` with 30 rows and extracting just the titles.
+-   `words_double` is the output of using your function to query the titles with `q = 'titles: "data science"'` with 30 rows and extracting just the titles.
 
 ```{r}
 #| eval: false
-#| 
+
 tibble(
   words =
-    str_sub(smith_searchr(search_req, q = "titles: data science",
+    str_sub(smith_search(search_req, q = "titles: data science",
                           rows = 30)$title, end = 40), 
   words_single =
-    str_sub(smith_searchr(search_req, q = "titles: 'data science'",
+    str_sub(smith_search(search_req, q = "titles: 'data science'",
                           rows = 30)$title, end = 40), 
   words_double =
-    str_sub(smith_searchr(search_req, q = 'titles: "data science"',
+    str_sub(smith_search(search_req, q = 'titles: "data science"',
                           rows = 30)$title, end = 40) 
 )
 ```
 
+b.  Given the results of g.1, run the following block of code to try to get more results with "data science" in some form. What do you observe?
 
-
-b. Given the results of g.1, run the following block of code to try to get more results with "data science" in some form. What do you observe?
+This is a lot more direct way of finding titles that have data science in them. It returns less outputs only having 8 vs the code from before code being 30.
 
 ```{r}
 #| eval: false
 
 tibble(
   words =
-    str_sub(smith_searchr(search_req, q = "titles: 'data science'",
+    str_sub(smith_search(search_req, q = "titles: 'data science'",
                           rows = 1000)$title, end = 80) 
   ) |> 
     mutate(has_ds = str_detect(words, 
@@ -230,7 +318,7 @@ tibble(
     filter(has_ds)
 tibble(
   words =
-    str_sub(smith_searchr(search_req, q = "titles: 'data science'",
+    str_sub(smith_search(search_req, q = "titles: 'data science'",
                           rows = 1001)$title, end = 80) 
   ) |> 
     mutate(has_ds = str_detect(words, 
@@ -238,113 +326,193 @@ tibble(
     filter(has_ds)
 ```
 
+c.  Use an AI tool of choice to get some insights about what is happening in g.1 and g.2 for the Smithsonian API. Cite the tool and your initial queries for each code chunk. Summarize the responses and comment on what this means when using the Smithsonian API and others that use similar technology for returning inexact matches.
 
+I used ChatGPT-4 for this question. The AI indicated this reflect common API issues where 1) Search parsers handle quotes inconsistently (single vs double. Also phrase-matching may be poorly implemented. Pagination can yield to results due to ranking algorithms. This unreliability means user must validate results manually, employ multiple query strategy.
 
-c. Use an AI tool of choice to get some insights about what is happening in g.1 and g.2 for the Smithsonian API. Cite the tool and your initial queries for each code chunk. Summarize the responses and comment on what this means when using the Smithsonian API and others that use similar technology for returning inexact matches.
+7.  Pagination with Smithsonian
 
+<!-- -->
 
-7. Pagination with Smithsonian
-
-a. Use {httr2} functions to build and perform a query using the `req` object you created in 2.a to search for the phrase "elephant" and return 10 rows, while ensuring to stay below the rate limit of 1000 requests per hour. Save the response as `resp_ele`.
-
+a.  Use {httr2} functions to build and perform a query using the `req` object you created in 2.a to search for the phrase "elephant" and return 10 rows, while ensuring to stay below the rate limit of 1000 requests per hour. Save the response as `resp_ele`.
 
 ```{r}
 #| label: elephant-search-1
 
+resp_ele <- search_req |>
+  req_url_query(
+    q = "elephant",
+    rows = 10,
+    api_key = api_key
+  ) |>
+  req_perform()
+
+
 ```
 
-b. Use the JSON output of the response to show the total number of records (`rowCount`) that were found. It should be greater than 4700.
+b.  Use the JSON output of the response to show the total number of records (`rowCount`) that were found. It should be greater than 4700.
 
 ```{r}
 
+ele_data <- resp_ele |>
+  resp_body_json()
+
+total_records <- ele_data$response$rowCount
+
+total_records
 ```
 
-c. You want all the data which is more than the page limit. Use {httr2} functions to automatically iterate across pages to get all the records. Suggest the following steps:
+c.  You want all the data which is more than the page limit. Use {httr2} functions to automatically iterate across pages to get all the records. Suggest the following steps:
 
-  1. Reuse the query from 7.a but instead of performing the query (delete that line), change the rows to 1000 and save as `base_req`.
+<!-- -->
+
+1.  Reuse the query from 7.a but instead of performing the query (delete that line), change the rows to 1000 and save as `base_req`.
 
 ```{r}
 #| label: sec-base-req
 
+base_req <- search_req |>
+  req_url_query(
+    q = "elephant",
+    rows = 1000,
+    api_key = api_key
+  ) 
+
+
 ```
 
-  2. Use {httr2} to perform iterative queries across the pages starting with record 0 and offsetting by 1000 each time. 
-  - The Smithsonian API uses a 0-based index for records.
-- Set the maximum requests to 5 which should be sufficient to get the records indicated above.
-- Save the result as `list_el`.
+2.  Use {httr2} to perform iterative queries across the pages starting with record 0 and offsetting by 1000 each time.
+
+-   The Smithsonian API uses a 0-based index for records.
+-   Set the maximum requests to 5 which should be sufficient to get the records indicated above.
+-   Save the result as `list_el`.
 
 ```{r}
 #| label: sec-iterative
 #| cache: true
 #| 
 
+pages <- 5
+
+list_el <- list()
+
+for (i in 0:(pages - 1)) {
+
+  start_val <- i * 1000
+  
+  page_req <- base_req |>
+    req_url_query(start = start_val)
+  
+  page_resp <- page_req |>
+    req_perform()
+  
+  list_el[[i +1 ]] <- page_resp
+  
+  # printing message to see progress
+  message("Finished page", i + 1)
+}
+
 ```
 
-d. Use `map_chr()` to extract the `url` element from the result and `map_dbl()` to extract the `status_code` and comment on what you notice.
+d.  Use `map_chr()` to extract the `url` element from the result and `map_dbl()` to extract the `status_code` and comment on what you notice.
 
 ```{r}
 
+urls <- map_chr(list_el, ~ resp_url(.x))
+
+stat_code <- map_dbl(list_el, ~ resp_status(.x))
+
+urls
+stat_code
 ```
 
+e.  Use a series of steps to convert the response list into a single tibble with the same number of rows as in 7.b and 13 columns where the `content` column has been un-nested into three columns.
 
-e. Use a series of steps to convert the response list into a single tibble with the same number of rows as in 7.b and 13 columns where the `content` column has been un-nested into three columns. 
+-   Save the tibble as `df_elephants`.
 
-- Save the tibble as `df_elephants`.
+-   There are several ways to do this but you can unscramble the following lines. Be sure to convert to R as the chunk language and remove the `eval: false`
 
-- There are several ways to do this  but you can unscramble the following lines. Be sure to convert to R as the chunk language and remove the `eval: false`
+    ```{r}
 
-```{block}
-#| eval: false
+    df_elephants <- list_el |>
+      
+      # extracting rows 
+      map(\(el) resp_body_json(el)$ response$rows) |>
+      
+      # flatten into list of rows
+      list_flatten() |>
+      
+      # converting from nested list to tibble row
+      map_dfr(\(el) as_tibble(map(el, \(x) if (is.list(x)) list(x) else x))) |>
+      
+      #unnest into 3 columns 
+      unnest_wider(content, names_sep = "-")
+      
+      
+    glimpse(df_elephants, 5)
+    ```
 
-    list_el |>
-    list_rbind() |>
-    }) |>
-    list_flatten() |>
-    map(\(el) {
-    map_if(el, is.list, list)
-    resp_body_json(el)$response$rows      
-    )
-    map(\(el) {
-    }) |>
-    as_tibble(
-    unnest_wider(content, names_sep = "_") ->
-    df_elephants
-```
+f.  Extra Credit: Create a plot as close to the following and interpret the plot to include the implications for why a search for "elephant" has more records from the Invertebrate Zoology department than elsewhere and what that might suggest for your search strategy.
 
+I used ChatGPT( OpenAI) to help make ele_count.
 
-f. Extra Credit: Create a plot as close to the following and interpret the plot to include the implications for why a search for "elephant" has more records from the Invertebrate Zoology department than elsewhere and what that might suggest for your search strategy.
+Looking at the summary of ele_count it shows that the median for units is 22 but the Invertebrate Zoology department has a disproportiontely high number of records. Also the avreage is higher at 161 which shows that its probably right skweed which is further proved bu the graph.
 
-- You can use the `smithsonian_unit_codes.csv` file in `\data`.
-- *You can use AI tools to support this question. Cite the tool, the strategy and the first prompt, and how you validated the response as correct.*
+-   You can use the `smithsonian_unit_codes.csv` file in `\data`.
+-   *You can use AI tools to support this question. Cite the tool, the strategy and the first prompt, and how you validated the response as correct.*
 
 ```{r}
 #| label: plot-elephants
 
-```
+units <- read_csv("../data/smithsonian_unit_codes.csv")
 
+ele_joined <- df_elephants |>
+  left_join(units, by = c("unitCode" = "Code"))
+
+# this is where i used ai asking how i should count records per department 
+
+ele_count <- ele_joined |>
+  group_by(unitCode, Description) |>
+  summarize(records = n()) |>
+  arrange(records)
+
+
+ggplot(ele_count, aes(x = reorder(Description, records), y = records)) +
+         geom_bar(stat = "identity") +
+          coord_flip() +
+          labs(
+              title = "Number of Records per Unit Code",
+              x = "Count" ,
+              y = "Unit Code"
+          ) +
+            theme_minimal()
+
+
+```
 
 # Using an API of your choice
 
-1.  Pick a website of your choice (not discussed in class or in the lecture notes) that requires a free API key and has recent data (at least 2023). You may use an R package for the website or use {httr2} to interact directly with the API.\
-  - **Identify the link to instructions to obtain a key for the API.** in your document. It should be formatted to be a working (clickable) link.
-  - If you use a package, provide the location from which to install the package and the code you used in your text so it is not executed.
-2.  Use your API with {keyring} to download a data set with multiple variables. **Do not include your key in your file.**
-  - Extra credit for using iteration.
-3.  Convert elements of interest into a tibble
-4. Reasonable cleaning and shaping of the data in the tibble.
-5.  State a question of interest that considers at least two variables with at least 100 observations.
-6.  Create an appropriate statistical plot that can support inference (e.g., scatter plot or box plot, but no bar plots or column plots) with proper labels and theme to analyze your question of interest.
-7.  Interpret the plot to answer your question.
-8.  Read the site guidance for use of their data, e.g., terms and conditions, API documentation, or FAQ (if they exist)) . In a few sentences, comment on the severity or strictness of the guidance or the lack of guidance. Discuss how the guidance could enable or restrain unethical uses of the data.
+1.  Pick a website of your choice (not discussed in class or in the lecture notes) that requires a free API key and has recent data (at least 2023). You may use an R package for the website or use {httr2} to interact directly with the API.
 
-*You can use AI tools to support this question. Cite the tool, the strategy and the first prompt, and how you validated the response as correct.*
+-   **Identify the link to instructions to obtain a key for the API.** in your document. It should be formatted to be a working (clickable) link.
+-   If you use a package, provide the location from which to install the package and the code you used in your text so it is not executed.
 
 ```{r}
-#| message: false
-library(tidyverse)
-library(keyring)
-library(httr2)
-library(jsonlite)
+web_req <- request("https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/20016")
 ```
 
+2.  Use your API with {keyring} to download a data set with multiple variables. **Do not include your key in your file.**
+    -   Extra credit for using iteration.
 
+```{r}
+#| label: install keyring package 
+
+api_key <- key_get("API_KEY_VISUALCROSSING")
+
+web_req <- web_req |>
+  req_url_query(
+    key = api_key,
+    contentType = "json"
+  )
+
+```
