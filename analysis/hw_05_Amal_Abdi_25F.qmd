@@ -509,10 +509,72 @@ web_req <- request("https://weather.visualcrossing.com/VisualCrossingWebServices
 
 api_key <- key_get("API_KEY_VISUALCROSSING")
 
-web_req <- web_req |>
+web_req <- request("https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/20016") |>
   req_url_query(
     key = api_key,
     contentType = "json"
   )
 
+weather_data <- web_req |>
+  req_perform()
 ```
+
+3.  Convert elements of interest into a tibble
+
+```{r}
+library(jsonlite)
+
+# parsing response 
+weather_parsed <- fromJSON(resp_body_string(weather_data))
+
+
+weather_df <- as_tibble(weather_parsed$days)
+head(weather_df)
+
+```
+
+3.  Reasonable cleaning and shaping of the data in the tibble.
+
+    ```{r}
+
+    weather_clean <- weather_df |>
+      select(datetime, tempmax, tempmin, temp, precip, pressure) |>
+      mutate(
+        datetime = as.Date(datetime)
+      )
+
+    head(weather_clean)
+    ```
+
+4.  State a question of interest that considers at least two variables with at least 100 observations.
+
+    Given the website I got my data from it only allows me to get a week of observations max. The question I'm asking is how does daily percipatation relate to maxium temperature over the
+
+5.  Create an appropriate statistical plot that can support inference (e.g., scatter plot or box plot, but no bar plots or column plots) with proper labels and theme to analyze your question of interest.
+
+    ```{r}
+
+    ggplot(weather_clean, aes(x = temp, y = precip)) +
+      geom_point(color = "blue", size = 3) +
+      geom_smooth(method = "lm", color = "red", se = FALSE) +
+      labs(
+        title = "Relationship between Average Temperature and Percipitation",
+        subtitle = "DC weather for next 7 days",
+        x = " Temperature",
+        y = " Precipitation"
+      ) +
+      theme_minimal()
+      
+    # Calculate correlation
+    corr <- cor(weather_clean$temp, weather_clean$precip)
+    corr
+
+    ```
+
+6.  Interpret the plot to answer your question.
+
+    The correlation is .38 which is a weak postive relationship. This roughly means that in this sample slightly higher temperatures tend to occur on days with a little more precipitation.
+
+7.  Read the site guidance for use of their data, e.g., terms and conditions, API documentation, or FAQ (if they exist)) . In a few sentences, comment on the severity or strictness of the guidance or the lack of guidance. Discuss how the guidance could enable or restrain unethical uses of the data.
+
+Visual Crossing Weather API is realtivly a straightforward API. There are terms of use like keeping api keys confidentiality. There are also tools prohibiting usage limit. The usage limit is really restraining and didn't allow me to fully complete the assignment and there isn't a lot of useful data you can extrapolate in clutters of 7 observations.
